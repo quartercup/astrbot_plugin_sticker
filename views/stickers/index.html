@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>表情包库</title>
+  <style>
+    :root { color-scheme: light dark; }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 20px 24px 40px;
+      font: 14px/1.5 -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif;
+      color: var(--astrbot-color-text, #1f2328);
+      background: var(--astrbot-color-background, #fff);
+    }
+    header {
+      display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap;
+      margin-bottom: 16px;
+    }
+    h1 { font-size: 18px; margin: 0; }
+    .meta { color: var(--astrbot-color-text-secondary, #6b7280); font-size: 13px; }
+    .grow { flex: 1; }
+    button {
+      font: inherit; padding: 6px 12px; border-radius: 8px; cursor: pointer;
+      color: var(--astrbot-color-on-primary, #fff);
+      background: var(--astrbot-color-primary, #3b82f6);
+      border: 1px solid transparent;
+    }
+    button.ghost {
+      background: transparent; color: var(--astrbot-color-text, #1f2328);
+      border: 1px solid var(--astrbot-color-border, #d0d7de);
+    }
+    button:disabled { opacity: .45; cursor: default; }
+    .grid {
+      display: grid; gap: 12px;
+      grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    }
+    .card {
+      position: relative; border: 1px solid var(--astrbot-color-border, #e5e7eb);
+      border-radius: 12px; overflow: hidden;
+      background: var(--astrbot-color-surface, #f9fafb);
+    }
+    .card img {
+      display: block; width: 100%; height: 150px; object-fit: contain;
+      background: transparent;
+    }
+    .card .info {
+      padding: 6px 8px; font-size: 12px; display: flex; gap: 6px;
+      color: var(--astrbot-color-text-secondary, #6b7280);
+    }
+    .card .info span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .card .editor { display: flex; gap: 6px; padding: 0 8px 8px; }
+    .card .editor[hidden] { display: none; }
+    .card .editor input {
+      flex: 1; min-width: 0; font: inherit; font-size: 12px;
+      padding: 5px 7px; border-radius: 6px;
+      border: 1px solid var(--astrbot-color-border, #d0d7de);
+      background: var(--astrbot-color-background, #fff); color: inherit;
+    }
+    .card .editor button { padding: 4px 8px; font-size: 12px; }
+    .card .del {
+      position: absolute; top: 6px; right: 6px; padding: 2px 8px;
+      font-size: 12px; border-radius: 6px; background: rgba(220, 38, 38, .9);
+      color: #fff; border: 0; opacity: 0; transition: opacity .15s;
+    }
+    .card:hover .del { opacity: 1; }
+    .empty {
+      padding: 60px 0; text-align: center;
+      color: var(--astrbot-color-text-secondary, #6b7280);
+    }
+    footer {
+      margin-top: 18px; display: flex; align-items: center; gap: 10px;
+    }
+    #toast {
+      position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%);
+      padding: 8px 16px; border-radius: 8px; background: rgba(17,24,39,.9);
+      color: #fff; font-size: 13px; opacity: 0; pointer-events: none;
+      transition: opacity .2s;
+    }
+    #toast.show { opacity: 1; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>表情包库</h1>
+    <span class="meta" id="ver">v1.3.1</span>
+    <span class="meta" id="stats">加载中…</span>
+    <span class="meta" id="autotagInfo"></span>
+    <span class="grow"></span>
+    <button class="ghost" id="autotag">自动标签</button>
+    <button class="ghost" id="refresh">刷新</button>
+  </header>
+
+  <div id="grid" class="grid"></div>
+  <div id="empty" class="empty" hidden>
+    还没有表情包。让群友在群里发几张图，这里就会自动出现。
+  </div>
+
+  <footer>
+    <button class="ghost" id="prev">上一页</button>
+    <span class="meta" id="page">第 1 页</span>
+    <button class="ghost" id="next">下一页</button>
+  </footer>
+
+  <div id="toast"></div>
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

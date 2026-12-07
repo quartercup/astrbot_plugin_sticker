@@ -1,0 +1,13 @@
+name: astrbot_plugin_sticker
+display_name: 表情包库
+desc: 收集群里发的图片/表情包存进本地库，回复时按概率附一张；也能用 /表情 手动发。与 reply_gate 共存，不需要改它。
+short_desc: 把群友的表情包存起来，让机器人也学会发表情。
+author: me
+version: 1.3.1
+astrbot_version: ">=4.0,<5"
+support_platforms:
+  - aiocqhttp
+views:
+  - name: stickers
+    target: plugin_page
+    title: 表情包库
