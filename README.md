@@ -1,96 +1,105 @@
-# 表情包库 · astrbot_plugin_sticker v1.3.1
+# 表情包库 · `astrbot_plugin_sticker` v1.3.1
 
-把群里发过的图存起来，让机器人也能发表情包。
+面向 [AstrBot](https://github.com/AstrBotDevs/AstrBot)（`>=4.0,<5`）的表情包库插件：自动收集群聊表情并去重入库、支持手动/AI 自动打标签、回复时按概率附带表情包，并内置 Web 管理页。
 
-- **收集**：白名单会话里任何人发的图片都存进本地库，按内容哈希去重
-- **发送**：回复时按概率往消息里附一张（`on_decorating_result` 钩子）
-- **手动**：`/表情` 发一张，`/表情 数量` 看库存
-
-> 和 `reply_gate_ai` **共存**：本插件 `priority=200`，比 reply_gate 的 100 先跑，
-> 收完图就放行；发表情用的是发送前钩子，不受 `stop_event` 影响。**不需要改 reply_gate**。
+可与 `astrbot_plugin_reply_gate` / `astrbot_plugin_reply_gate_ai` 直接共存，无需修改对方代码。
 
 ---
 
-## 管理页（WebUI）
+## 核心功能
 
-插件自带一个独立页面，在 WebUI → 插件 → 表情包库 → **表情包库** 里打开：
-
-- 网格预览所有表情（一次 12 张，翻页）
-- 每张显示来源、文件大小、被用过几次
-- 鼠标悬停右上角「删除」→ 二次确认 → 连文件一起删
-- 顶部「自动标签」：给还没标签的表情批量打标（图里有字就用字，没字写使用场景），
-  右下角显示进度，跑完自动刷新
-- 顶部显示总数和占用空间，右下角有刷新
-
-实现上是 `views/stickers/index.html` + `app.js`，后端走这些接口：
-
-| 接口 | 方法 | 作用 |
-| --- | --- | --- |
-| `list?offset=&limit=` | GET | 分页列表（图片以 base64 返回，前端直接显示） |
-| `delete` | POST | 传 `{hashes: [...]}`，删记录 + 删文件 |
-| `stats` | GET | 总数和占用空间 |
-| `tag` | POST | 传 `{hash, tags}`，手动改标签 |
-| `autotag` | POST | 后台批量打标签（默认只补没标签的，`force:true` 全部重打） |
-| `autotag/status` | GET | 进度：`{running,total,done,ok,fail}` |
-
-> 为什么图片走 base64 而不是外链：插件页面在受限 iframe 里，拿不到 Dashboard 的登录态，
-> 又不能直接引用插件数据目录。一次 12 张、缩略图级别，够用。
+- **自动收集与去重**：白名单会话内收到图片或表情时，按 SHA-256 内容哈希去重存入本地库，同一张图只存一次；支持设置只收 `[表情]`（过滤普通照片/截图）及单张大小上限。
+- **回复按概率附带表情**：通过 `on_decorating_result` 钩子在机器人回复时按概率附上一张表情，支持群内冷却时间、避免连发同一张、与文字同发或单独发送。
+- **标签与 AI 自动打标签**：支持为表情包打标签（有明显文字优先提取文字，无文字则标注适用场景/情绪，最多 3 个标签），既可在 Web 管理页手动编辑，也可由管理员通过指令一键批量自动打标签。
+- **内置 Web 管理页**：在 AstrBot WebUI → 插件 → **表情包库** 中浏览已收集的表情包、查看统计、手动编辑标签、触发/查看自动打标签进度或删除表情。
 
 ---
 
 ## 安装
 
-1. `astrbot_plugin_sticker/` 放进 `AstrBot/data/plugins/`（或 WebUI 上传 zip）
-2. 重载插件 → 配置里填「生效的会话」
-3. 让人在群里发几张图 → `/表情 数量` 看有没有收进去
+**无额外依赖**（仅使用 Python 标准库与 AstrBot 内置接口）。
 
-数据目录（自动创建）：
-
-```
-data/plugin_data/astrbot_plugin_sticker/
-├── library/<sha256 前 32 位>.jpg|png|gif|webp
-└── index.db          # 来源、时间、使用次数
-```
+1. 前往 [Releases](https://github.com/quartercup/astrbot_plugin_sticker/releases) 下载 `astrbot_plugin_sticker_v1.3.1.zip`，解压到 AstrBot 的 `data/plugins/astrbot_plugin_sticker` 目录，然后在 AstrBot 后台重载插件；
+2. 或直接克隆到 `data/plugins/` 目录后重载：
+   ```bash
+   git clone https://github.com/quartercup/astrbot_plugin_sticker.git data/plugins/astrbot_plugin_sticker
+   ```
 
 ---
 
-## 配置
+## 配置说明
 
-| 键 | 默认 | 说明 |
-| --- | --- | --- |
-| `enabled` | `true` | 总开关 |
-| `collect` | `true` | 自动收集图片 |
-| `max_size_mb` | `5` | 单张上限，超了不收 |
-| `sticker_probability` | `0.15` | 每次回复附一张的概率 |
-| `cooldown_seconds` | `120` | 同群两张表情的最小间隔 |
-| `send_with_text` | `true` | 允许文字+表情一起发 |
-| `umo_whitelist` | `["Gemini:GroupMessage:1849123520"]` | 只在这些会话里收/发 |
-| `admin_ids` | `["1605536963"]` | 预留 |
+在 AstrBot 插件配置面板中可调整以下分组参数（以 `_conf_schema.json` 与 `main.py` 实际读取项为准）：
+
+### 1. 总开关（`enabled`）
+| 配置项 | 类型 | 默认值 | 说明 |
+| :--- | :--- | :--- | :--- |
+| `enabled` | bool | `true` | 启用表情包库；关闭后既不收图也不发表情，本地库文件保留 |
+
+### 2. 收集（`collect`）
+| 配置项 | 类型 | 默认值 | 说明 |
+| :--- | :--- | :--- | :--- |
+| `collect` | bool | `true` | 是否自动收集白名单会话中的图片（按 SHA-256 去重） |
+| `max_size_mb` | int | `5` | 单张图片大小上限（MB，范围 `1` ~ `20`），超出不入库 |
+| `store_emoji_only` | bool | `true` | 只收带有 `[表情]` 标记的图片，普通照片/截图不入库 |
+
+### 3. 发送（`send`）
+| 配置项 | 类型 | 默认值 | 说明 |
+| :--- | :--- | :--- | :--- |
+| `sticker_probability` | float | `0.15` | 每次回复附带一张表情的概率（`0` ~ `1`，`0` 为从不自动附） |
+| `cooldown_seconds` | float | `120` | 同一会话两张自动表情之间的冷却秒数（`0` 视为无冷却） |
+| `send_with_text` | bool | `true` | 开启时文字与表情一起发；关闭时只在纯文字回复后额外补发一条 |
+| `avoid_repeat` | bool | `true` | 同一会话避免连续两次抽到同一张表情 |
+
+### 4. 范围（`scope`）
+| 配置项 | 类型 | 默认值 | 说明 |
+| :--- | :--- | :--- | :--- |
+| `umo_whitelist` | list | — | 生效会话 UMO 白名单（支持 `*` 或前缀 `*` 通配） |
+| `admin_ids` | list | — | 管理员账号 ID 列表（用于执行 `/表情 打标签` 等管理操作） |
 
 ---
 
 ## 指令
 
-| 指令 | 作用 |
-| --- | --- |
-| `/表情` | 随机发一张库里的图 |
-| `/表情 数量` | 看库存 |
-| `/表情 打标签` | 管理员：后台给没标签的表情批量打标签 |
+| 指令 | 别名 | 权限 | 说明 |
+| :--- | :--- | :--- | :--- |
+| `/表情` | — | 所有成员 | 从表情包库随机发送一张表情 |
+| `/表情 数量` | `/表情 count`、`/表情 统计` | 所有成员 | 查看当前库内表情包总数量 |
+| `/表情 打标签` | `/表情 autotag`、`/表情 自动标签` | 管理员 | 在后台为尚未打标签的表情包自动生成标签 |
 
 ---
 
-## 和其它功能的关系
+## 管理页入口
 
-- **和 reply_gate**：各管各的。reply_gate 决定“说不说”，本插件决定“说完要不要配张图”。
-  两个插件的 `umo_whitelist` 要一致，否则会出现“这个群不收集但发表情”的错位。
-- **和 AstrWeChat**：图片能不能收到原图，取决于 AstrWeChat 的「附件目录」有没有配到
-  AstrBot 的 `data/temp`。只给缩略图 URL 的话，存进库的也是缩略图。
+打开 AstrBot WebUI → **插件** → **表情包库**（对应插件视图 `views/stickers/`），即可进行：
+- 分页浏览本地表情包与查看库统计；
+- 手动修改单张表情包标签；
+- 一键启动/重跑 AI 自动打标签并查看实时进度；
+- 删除不需要的表情包。
 
 ---
 
-## 已知限制
+## 目录结构
 
-- 存的是**图片文件**，不解析内容；微信的“收藏表情”如果传过来是图片，一样能存。
-- 只收白名单会话；跨群不共享（每个群独立收集）。
-- 机器人**不会挑**——随机发。要“看语境发表情”，得让模型参与，那是下一步的事。
-- 库会一直变大，定期清理 `library/` 和 `index.db` 里的记录即可。
+```text
+astrbot_plugin_sticker/
+├── main.py                  # 插件主逻辑（收集、发送钩子、指令与 Web API）
+├── metadata.yaml            # 插件元信息（v1.3.1，兼容 AstrBot >=4.0,<5）
+├── _conf_schema.json        # 插件配置面板结构定义
+├── README.md                # 插件说明文档
+├── .gitignore               # 排除 __pycache__/、library/、*.db、data/、*.log、.env 等
+└── views/
+    └── stickers/
+        ├── index.html       # Web 管理页模板
+        └── app.js           # Web 管理页前端逻辑
+```
+
+运行时数据默认保存在 AstrBot 的 `data/plugin_data/astrbot_plugin_sticker/`：
+- `library/`：按 SHA-256 命名的本地表情文件
+- `index.db`：SQLite 索引数据库（来源、时间、使用次数、标签）
+
+---
+
+## 版本记录
+
+- **v1.3.1**：支持收集去重、按概率/冷却附带表情、`/表情` 指令家族、AI 自动打标签及内置 Web 管理页（「表情包库」）。
