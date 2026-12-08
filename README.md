@@ -3,7 +3,7 @@
 面向 [AstrBot](https://github.com/AstrBotDevs/AstrBot)（`>=4.0,<5`）的表情包库插件：**自动收集群聊表情并去重入库，回复时按概率附带表情包**。
 
 > [!IMPORTANT]
-> **适用环境**：兼容 AstrBot `>=4.0,<5`，支持 `aiocqhttp`（OneBot v11）平台；可与 [`astrbot_plugin_reply_gate_ai`](https://github.com/quartercup/astrbot_plugin_reply_gate_ai) 直接共存，无需修改对方代码。
+> **适用环境**：兼容 AstrBot `>=4.0,<5`，支持 `aiocqhttp`（OneBot v11，如 [AstrWeChat](https://github.com/CMKH1337/Astrwechat)）平台；可与 [`astrbot_plugin_reply_gate_ai`](https://github.com/quartercup/astrbot_plugin_reply_gate_ai) 直接共存，无需修改对方代码。
 
 ---
 
