@@ -1,4 +1,4 @@
-# 表情包库 · `astrbot_plugin_sticker` v1.3.1
+# 表情包库 · `astrbot_plugin_sticker` v1.3.2
 
 面向 [AstrBot](https://github.com/AstrBotDevs/AstrBot)（`>=4.0,<5`）的表情包库插件：**自动收集群聊表情并去重入库，回复时按概率附带表情包**。
 
@@ -9,8 +9,8 @@
 
 ## 核心功能
 
-- **自动收集与去重**：白名单会话内收到图片/表情时按 SHA-256 去重存至本地库，可选仅收 `[表情]`（过滤普通照片/截图）及单张体积上限。
-- **回复按概率附带表情**：通过 `on_decorating_result` 钩子在回复时按概率附带表情，支持群内冷却、避免连发同一张、与文字同发或单独补发。
+- **自动收集与去重**：白名单会话内收到他人发送的表情时按 SHA-256 去重存至本地库；开启 `store_emoji_only` 时严格依据 `[表情]` / `[动画表情]` 标记或 OneBot 表情属性入库，不误收普通照片/截图，也不收录机器人自身消息。
+- **回复按概率附带表情（支持 GIF 动图）**：通过 `on_decorating_result` 钩子在回复时按概率附带表情（静态图走 `Image`，`.gif` 动图自动走 `File` 保留动画效果），支持群内冷却、避免连发同一张、与文字同发或单独补发。
 - **手动与 AI 自动打标签**：支持在管理页手动编辑标签，也支持调用 AstrBot 当前模型自动生成标签（有字优先抄字，无字写情绪/场景，最多 3 个）。
 - **Web 管理页（「表情包库」）**：浏览本地表情、查看统计、手动改标签、触发/查看自动打标签进度及删除表情。
 
@@ -23,7 +23,7 @@
   ```text
   https://github.com/quartercup/astrbot_plugin_sticker
   ```
-- **方式二**：前往 [Releases](https://github.com/quartercup/astrbot_plugin_sticker/releases) 下载 `astrbot_plugin_sticker_v1.3.1.zip`，解压至 `data/plugins/astrbot_plugin_sticker` 后重载插件。
+- **方式二**：前往 [Releases](https://github.com/quartercup/astrbot_plugin_sticker/releases) 下载 `astrbot_plugin_sticker_v1.3.2.zip`，解压至 `data/plugins/astrbot_plugin_sticker` 后重载插件。
 - **依赖**：无额外依赖。
 
 ### 2. 配置项（以 `_conf_schema.json` 与 `main.py` 为准）

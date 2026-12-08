@@ -470,10 +470,14 @@ class Sticker(Star):
         umo = event.unified_msg_origin
         if not self._in_scope(umo):
             return
+        sender_id = str(event.get_sender_id() or "")
+        self_id = str(getattr(event, "get_self_id", lambda: "")() or "")
+        # 只收集别人发的，不收机器人自己发出的消息
+        if self_id and sender_id and sender_id == self_id:
+            return
         comps = self._image_comps(event)
         if not comps:
             return
-        sender_id = str(event.get_sender_id() or "")
         sender_name = (event.get_sender_name() or "").strip() or sender_id
         for comp in comps[:3]:
             data = await self._read_image(comp)
@@ -519,7 +523,7 @@ class Sticker(Star):
         if not Path(path).is_file():
             return
         try:
-            result.chain.append(Comp.Image.fromFileSystem(path))
+            result.chain.append(self._sticker_comp(path))
         except Exception as exc:  # noqa: BLE001
             self._log.warning("sticker 追加失败：%s", exc)
             return
@@ -560,6 +564,9 @@ class Sticker(Star):
             yield event.plain_result("库里的文件不见了。")
             return
         await self.store.mark_used(sha)
+        if self._is_gif_file(path) and Comp is not None and hasattr(Comp, "File") and hasattr(event, "chain_result"):
+            yield event.chain_result([self._sticker_comp(path)])
+            return
         yield event.image_result(path)
 
     # ------------------------------------------------------------------ 管理页接口
@@ -736,29 +743,69 @@ class Sticker(Star):
                 return True
         return False
 
+    @staticmethod
+    def _is_gif_file(path: str | Path) -> bool:
+        p = Path(path)
+        if p.suffix.lower() == ".gif":
+            return True
+        try:
+            with p.open("rb") as fh:
+                return fh.read(4) == b"GIF8"
+        except OSError:
+            return False
+
+    @classmethod
+    def _sticker_comp(cls, path: str | Path):
+        """构造发送组件：GIF 用 Comp.File 走文件剪贴板保留动图，静态图用 Comp.Image。"""
+        p = Path(path).resolve()
+        if cls._is_gif_file(p) and Comp is not None and hasattr(Comp, "File"):
+            return Comp.File(name=p.name, file=str(p))
+        return Comp.Image.fromFileSystem(str(p))
+
     def _raw_text(self, event: AstrMessageEvent) -> str:
         obj = getattr(event, "message_obj", None)
+        parts: list[str] = []
         raw = getattr(obj, "message_str", "") if obj is not None else ""
-        return (raw or "") or getattr(event, "message_str", "") or ""
+        if raw:
+            parts.append(str(raw))
+        msg_str = getattr(event, "message_str", "") or ""
+        if msg_str and msg_str not in parts:
+            parts.append(str(msg_str))
+        try:
+            for c in event.get_messages() or []:
+                if type(c).__name__ == "Plain":
+                    t = getattr(c, "text", "") or ""
+                    if t:
+                        parts.append(str(t))
+        except Exception:  # noqa: BLE001
+            pass
+        return " ".join(parts)
 
     def _is_sticker(self, event: AstrMessageEvent, comp, data: bytes, ext: str) -> bool:
-        """判断这是表情还是普通图片。
+        """严格判断这是微信/QQ 表情包还是普通图片。
 
-        依据顺序：原始文本里的 [表情] 标记 → 组件属性 → 格式 → 体积。
-        AstrWeChat 把表情渲染成「[表情] [图片]」，普通图是「[图片]」。
+        不再按文件体积（<=120KB）或纯后缀猜测，避免误收普通照片和截图：
+        1. 原始文本 / Plain 段 / summary 含 [表情] 或 [动画表情] 标记（AstrWeChat 表情固定带 [表情]）；
+        2. OneBot v11 组件带明确表情属性（subType/sub_type == 1、is_emoji、emoji、mface）；
+        3. 组件类型为 emoji / sticker / mface / face。
         """
         text = self._raw_text(event)
         if "[表情]" in text or "[动画表情]" in text:
             return True
+        summary = str(getattr(comp, "summary", "") or "")
+        if "[表情]" in summary or "[动画表情]" in summary:
+            return True
         for attr in ("is_emoji", "emoji", "mface"):
             if getattr(comp, attr, None):
+                return True
+        for attr in ("subType", "sub_type"):
+            val = getattr(comp, attr, None)
+            if str(val) == "1" or val == 1:
                 return True
         kind = str(getattr(comp, "type", "") or "").lower()
         if kind in ("emoji", "sticker", "mface", "face"):
             return True
-        if ext in ("gif", "webp"):
-            return True
-        return len(data) <= 120 * 1024
+        return False
 
     @staticmethod
     def _image_comps(event: AstrMessageEvent) -> list:
